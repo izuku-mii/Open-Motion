@@ -8792,6 +8792,10 @@ body #desktopCanvasSplitToolbarBtn,
         <span class="layerActionMenuIcon exportSelection" aria-hidden="true"><i>↗</i></span>
         <span class="layerActionCopy"><b data-i18n="ui.exportSelectedLayers">Ekspor Layer Terpilih</b><small data-i18n="ui.exportSelectedHint">Hanya layer terpilih, dari awal paling kiri sampai ujung paling kanan</small></span>
       </button>
+      <button type="button" class="layerActionRow" data-layer-action="extract-audio">
+        <span class="layerActionMenuIcon" aria-hidden="true">♪</span>
+        <span class="layerActionCopy"><b>Ekstrak Audio</b><small>Pisahkan suara video jadi layer audio</small></span>
+      </button>
       <button type="button" class="layerActionRow" data-layer-action="duplicate">
         <span class="layerActionMenuIcon duplicate" aria-hidden="true"><i></i></span>
         <span class="layerActionCopy"><b data-i18n="ui.duplicateLayer">Gandakan 1 Layer</b><small data-i18n="ui.duplicateLayerHint">Duplikat layer terpilih beserta keyframe &amp; efek</small></span>
@@ -9807,7 +9811,7 @@ const BLEND_MODE_GROUPS=[
   {id:'darken',label:'Gelapkan',modes:[['multiply','Multiply'],['darken','Darken'],['color-burn','Color Burn'],['darker-color','Darker Color']]},
   {id:'lighten',label:'Cerahkan',modes:[['screen','Screen'],['lighten','Lighten'],['color-dodge','Color Dodge'],['lighter','Add'],['lighter-color','Lighter Color']]},
   {id:'contrast',label:'Kontras',modes:[['overlay','Overlay'],['soft-light','Soft Light'],['hard-light','Hard Light']]},
-  {id:'difference',label:'Perbedaan',modes:[['difference','Difference'],['exclusion','Exclusion']]},
+  {id:'difference',label:'Perbedaan',modes:[['difference','Difference'],['exclusion','Exclusion'],['subtract','Subtract'],['divide','Divide']]},
   {id:'color',label:'Warna',modes:[['hue','Hue'],['saturation','Saturation'],['color','Color'],['luminosity','Luminosity']]}
 ];
 const BLEND_MODE_VALUES=new Set(BLEND_MODE_GROUPS.flatMap(group=>group.modes.map(mode=>mode[0])));
@@ -9816,7 +9820,7 @@ const blendModeLabel=value=>BLEND_MODE_GROUPS.flatMap(group=>group.modes).find(m
 const blendModeIndex=value=>({
   'source-over':0,multiply:1,darken:2,'color-burn':3,screen:4,lighten:5,'color-dodge':6,lighter:7,
   overlay:8,'soft-light':9,'hard-light':10,difference:11,exclusion:12,hue:13,saturation:14,color:15,luminosity:16,
-  'darker-color':17,'lighter-color':18
+  'darker-color':17,'lighter-color':18,subtract:19,divide:20
 })[normalizeBlendMode(value)]||0;
 const TRACK_MATTE_MODES=new Set(['none','mask','exclude']);
 const TRACK_MATTE_SCOPES=new Set(['below','selected']);
@@ -11688,12 +11692,12 @@ function omsMediaAccept(kind){
 function omsPickMediaInput(input,kind='media'){
   document.getElementById('omsMediaPicker')?.remove();
   const host=document.createElement('div');host.id='omsMediaPicker';host.className='omsMediaPicker';host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-label','Pilih sumber media');
-  const label={image:'Foto',video:'Video',audio:'Audio'},specific=!!OMSMediaTypes[kind],choices=specific?[kind]:['image','video','audio'];
-  host.innerHTML='<section><header><b>Pilih '+(label[kind]||'Media')+'</b><button type="button" data-picker-close aria-label="Tutup">×</button></header><p>'+(specific?'Jenis layer tetap '+label[kind]+'. Pilih dari perangkat atau lewat Berkas.':'Pilih foto, video, musik, atau telusuri Berkas.')+'</p><div data-picker-options></div><small>Jika galeri tidak menampilkan file, gunakan Berkas. Format yang tidak dapat dibaca akan diberi pesan, bukan diabaikan.</small></section>';
+  const label={image:'Foto',video:'Video',audio:'Audio'},specific=!!OMSMediaTypes[kind],choices=specific?[kind]:kind==='visual'?['image','video']:['image','video','audio'];
+  host.innerHTML='<section><header><b>Pilih '+(label[kind]||'Media')+'</b><button type="button" data-picker-close aria-label="Tutup">×</button></header><p>'+(kind==='visual'?'Pilih foto atau video, dari galeri atau Berkas.':specific?'Jenis layer tetap '+label[kind]+'. Pilih dari perangkat atau lewat Berkas.':'Pilih foto, video, musik, atau telusuri Berkas.')+'</p><div data-picker-options></div><small>Jika galeri tidak menampilkan file, gunakan Berkas. Format yang tidak dapat dibaca akan diberi pesan, bukan diabaikan.</small></section>';
   const focus=document.activeElement,close=()=>{host.remove();focus?.focus?.();};
-  const choose=(selected,unfiltered)=>{input.accept=unfiltered?'':omsMediaAccept(selected);input.dataset.omsKind=specific?kind:(selected==='media'?'':selected);input.value='';close();input.click();};
+  const choose=(selected,unfiltered)=>{input.accept=unfiltered?'':selected==='visual'?omsMediaAccept('image')+','+omsMediaAccept('video'):omsMediaAccept(selected);input.dataset.omsKind=specific?kind:(selected==='media'?'':selected);input.value='';close();input.click();};
   for(const selected of choices){const b=document.createElement('button');b.type='button';b.dataset.pickerKind=selected;b.textContent=label[selected];b.onclick=()=>choose(selected,false);host.querySelector('[data-picker-options]').append(b);}
-  const files=document.createElement('button');files.type='button';files.dataset.pickerKind='files';files.textContent='Berkas / semua file';files.onclick=()=>choose(specific?kind:'media',true);host.querySelector('[data-picker-options]').append(files);
+  const files=document.createElement('button');files.type='button';files.dataset.pickerKind='files';files.textContent='Berkas / semua file';files.onclick=()=>choose(specific?kind:kind==='visual'?'visual':'media',true);host.querySelector('[data-picker-options]').append(files);
   host.querySelector('[data-picker-close]').onclick=close;host.onclick=e=>{if(e.target===host)close();};host.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close();}if(e.key==='Tab'){const all=[...host.querySelectorAll('button')],first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
   document.body.append(host);host.querySelector('[data-picker-kind]')?.focus();
 }
@@ -15219,7 +15223,9 @@ class WebGLRenderer{
         if(mode<15.5)return setLum(cs,lum(cb));
         if(mode<16.5)return setLum(cb,lum(cs));
         if(mode<17.5)return lum(cs)<lum(cb)?cs:cb;
-        return lum(cs)>lum(cb)?cs:cb;
+        if(mode<18.5)return lum(cs)>lum(cb)?cs:cb;
+        if(mode<19.5)return max(cb-cs,vec3(0.0));
+        return min(vec3(1.0),cb/max(cs,vec3(.0001)));
       }
       vec4 compositeBlend(vec4 backdrop,vec4 source,float mode){
         float ab=backdrop.a,as=source.a,ao=as+ab*(1.0-as);
@@ -22394,6 +22400,7 @@ class LayerActionClipboardService{
   styleSnapshot(layer){
     if(!layer)return null;
     return{
+      blend:layer.blend,opacity:layer.opacity,
       kf:this.clone(layer.kf||{}),
       effects:this.clone(layer.effects||{}),
       effectStack:this.clone(omsEnsureEffectStack(layer))
@@ -22474,12 +22481,21 @@ class LayerActionClipboardService{
   canPasteStyle(target){
     return !!target&&!!this.payload?.style&&target.id!==this.payload.sourceId
   }
-  pasteStyle(target){
+  pasteStyle(target,parts={kf:true,fx:true,blend:false}){
     if(!this.canPasteStyle(target))return false;
-    target.kf=this.renewKeyIds(this.payload.style.kf||{});
-    target.effects=this.clone(this.payload.style.effects||{});
-    target.effectStack=this.clone(this.payload.style.effectStack||omsLegacyEffectsToStack(target));
-    omsEnsureEffectStack(target);
+    const st=this.payload.style,isFx=k=>/^(effects?|fx)[.:]/i.test(k),next={...(target.kf||{})};
+    for(const [on,match] of [[parts.kf,k=>!isFx(k)],[parts.fx,isFx]]){
+      if(!on)continue;
+      for(const k of Object.keys(next))if(match(k))delete next[k];
+      Object.assign(next,this.renewKeyIds(Object.fromEntries(Object.entries(st.kf||{}).filter(([k])=>match(k)))));
+    }
+    target.kf=next;
+    if(parts.fx){
+      target.effects=this.clone(st.effects||{});
+      target.effectStack=this.clone(st.effectStack||omsLegacyEffectsToStack(target));
+      omsEnsureEffectStack(target);
+    }
+    if(parts.blend){target.blend=st.blend;if(st.opacity!==undefined)target.opacity=st.opacity;}
     bus.emit('model:changed');
     return true
   }
@@ -23144,19 +23160,50 @@ class UIController{
     return true
   }
 
-  pasteCopiedStyle(){
+  async extractSelectedAudio(){
+    const v=this.singleSelectedLayer();
+    if(!v||v.type!=='video'){toast('Pilih satu layer video dulu');return false}
+    if(v.locked){toast('Layer video terkunci');return false}
+    const dataUrl=v.dataUrl||mediaAssets.sources.get(v.assetId);
+    if(!dataUrl){toast('Sumber video tidak tersedia');return false}
+    this.closeLayerActions();
+    history.push();
+    let a=null;
+    try{
+      a=model.addLayer('audio',{name:'Audio • '+(v.name||'Video'),assetId:v.assetId,dataUrl});
+      await media.probe(a);
+      for(const k of ['start','duration','sourceIn','sourceOut','sourceDuration','mediaExtendIn','mediaExtendOut','speed','playbackRate','reverse','volume'])if(v[k]!==undefined)a[k]=v[k];
+      v.volume=0;
+      media.ensureWaveform(a);
+      this.rebuildAll();renderer.render();toast('Audio diekstrak, suara video dimatikan');
+      return true
+    }catch(e){
+      if(a&&model.layers.includes(a))model.removeLayer(a.id);
+      toast('Gagal ekstrak audio: '+(e.message||e));return false
+    }
+  }
+
+  pasteCopiedStyle(parts){
+    if(!parts){
+      if(!this.layerActionClipboard.canPasteStyle(this.singleSelectedLayer()))return false;
+      const d=document.createElement('dialog');
+      d.style.cssText='background:#1b2030;color:#fff;border:1px solid #556;border-radius:16px;padding:20px;min-width:240px';
+      d.innerHTML='<form method="dialog"><b>Tempel Gaya</b>'+[['kf','Gerak (keyframe)'],['fx','Efek'],['blend','Blend & opacity']].map(([v,t])=>'<label style="display:block;padding:12px 0"><input type="checkbox" name="'+v+'" checked> '+t+'</label>').join('')+'<button value="no" style="padding:10px 16px">Batal</button> <button value="ok" style="padding:10px 16px">Tempel</button></form>';
+      d.onclose=()=>{const p={};for(const i of d.querySelectorAll('input'))p[i.name]=i.checked;d.remove();if(d.returnValue==='ok'&&Object.values(p).some(Boolean))this.pasteCopiedStyle(p);};
+      document.body.append(d);d.showModal();return true
+    }
     const target=this.singleSelectedLayer();
     if(!this.layerActionClipboard.canPasteStyle(target))return false;
     const drawerMode=this.drawerMode;
     history.push();
-    if(!this.layerActionClipboard.pasteStyle(target))return false;
+    if(!this.layerActionClipboard.pasteStyle(target,parts))return false;
     this.closeLayerActions();
     timeline.rebuild();
     renderer.render();
     if(drawerMode==='root')this.openInspectorRoot();
     else if(['move','color','effects','mask','text','shape','three','hier'].includes(drawerMode))this.openInspector(drawerMode);
     else if(drawerMode==='keys')this.openGraphEditor(this.graphProp);
-    toast('Gaya ditempel: keyframe + efek');
+    toast('Gaya ditempel');
     return true
   }
 
@@ -23273,6 +23320,7 @@ class UIController{
     if(action==='select-all')return this.selectAllLayers();
     if(action==='export-selected')return this.exportSelectedLayers();
     if(action==='duplicate')return this.duplicateSelectedLayer();
+    if(action==='extract-audio')return this.extractSelectedAudio();
     if(action==='copy-layer')return this.copySelectedLayer();
     if(action==='paste-layer')return this.pasteCopiedLayer();
     if(action==='paste-style')return this.pasteCopiedStyle();
@@ -59215,12 +59263,13 @@ const OMSTemplateEditor=(()=>{
   const slot=collect().find(s=>s.key===key);if(!slot)throw Error('Slot media tidak ditemukan.');
   if(locked(slot))throw Error('Slot memuat layer terkunci. Buka kuncinya dahulu.');
   if(!(file instanceof Blob)||!file.size)throw Error('Pilih file media yang tidak kosong.');
-  const allowed=slot.type;
-  if(omsMediaKind(file)!==allowed)throw Error('Slot ini membutuhkan '+(slot.type==='image'?'foto':slot.type==='video'?'video':'audio')+'.');
+  const kind=omsMediaKind(file),visual=slot.type!=='audio';
+  if(visual?!['image','video'].includes(kind):kind!=='audio')throw Error('Slot ini membutuhkan '+(visual?'foto atau video':'audio')+'.');
+  const switched=kind!==slot.type;
   if(exporter.running||window.omsBackgroundRemoval?.stats().jobs)throw Error('Tunggu ekspor / proses AI selesai dahulu.');
   const project=model.project,token=epoch,controller=new AbortController(),targets=[...slot.layers];pending=controller;clock.stop({continuePreRender:false});status('Memeriksa media pengganti…');update(true);if(root)renderSlots();
   try{
-   file=omsNormalizeMediaFile(file);const meta=await probe(file,slot.type,controller.signal);
+   file=omsNormalizeMediaFile(file);const meta=await probe(file,kind,controller.signal);
    if(controller.signal.aborted||token!==epoch||model.project!==project||targets.some(l=>!model.layers.includes(l))||locked(slot))throw Error('Proyek/slot berubah; penggantian dibatalkan.');
    // Capture before assigning the new asset. History retains old blobs for Undo.
    const backup=model.snapshot({includeMedia:false}),oldPast=[...history.past],oldFuture=[...history.future],warnings=new Set();
@@ -59231,21 +59280,22 @@ const OMSTemplateEditor=(()=>{
      const state=timing.remember(l);
      // A never-warmed/offscreen clip still has sourceOut=null. Resolve its
      // existing logical trim before relink: Number(null) must not become zero.
-     if(slot.type!=='image'&&state.sourceOut==null)state.sourceOut=mediaClipMap(l,+l.start||0).sourceOut;
+     if(!switched&&slot.type!=='image'&&state.sourceOut==null)state.sourceOut=mediaClipMap(l,+l.start||0).sourceOut;
      state.relinkLogicalSourceOut=state.sourceOut;const aspect=meta.width&&meta.height?meta.width/meta.height:NaN;
      const ratioWarning=timing.aspectWarning(l,state,aspect);if(ratioWarning)warnings.add('Rasio sumber berbeda; ukuran/transform layer tetap dipertahankan.');
      model.disposeLayerRuntime(l);l.assetId=assetId;l.dataUrl=source;l.templateMediaName=file.name||'Media pengganti';
      // Waveforms and per-source metadata must not follow the previous asset.
      for(const name of ['audioWave','audioWaveL','audioWaveR','audioWaveDuration','waveformPending','waveformError','sourceFPS','sourceCodec','sourceBitrate'])delete l[name];
-     timing.restore(l,state);
-     if(slot.type!=='image'){const info=timing.reconcile(l,state,meta.duration);if(info.short)warnings.add(slot.type==='video'?'Sumber lebih pendek: bagian yang kurang memakai frame terakhir.':'Sumber lebih pendek: bagian yang kurang menjadi hening.');}
+     if(switched){l.type=kind;l.sourceIn=0;l.sourceOut=null;l.sourceDuration=kind==='video'?meta.duration:0;}
+     else timing.restore(l,state);
+     if(!switched&&slot.type!=='image'){const info=timing.reconcile(l,state,meta.duration);if(info.short)warnings.add(slot.type==='video'?'Sumber lebih pendek: bagian yang kurang memakai frame terakhir.':'Sumber lebih pendek: bagian yang kurang menjadi hening.');}
      for(const inst of l.effectStack||[])if(inst.matte){delete inst.matte;warnings.add('Mask AI lama dilepas. Proses AI ulang untuk media baru; parameter efek tetap ada.');}
      bus.emit('layer:texture-release',l.id);
     }
     // Native lazy hydration avoids opening all offscreen video decoders at once.
     for(const l of targets)model.hydratePreviewLayer(l);
    }catch(e){model.restore(backup,{preserveTime:true});history.past=oldPast;history.future=oldFuture;history.pruneAssets();throw e;}
-   selectedKey=slot.type+':'+assetId;window.omsHighPriorityFeatures.changed('template-media-replace');timeline.rebuild();media.sync(model.time,false,false,{forceSeek:true});renderer.render();
+   selectedKey=kind+':'+assetId;window.omsHighPriorityFeatures.changed('template-media-replace');timeline.rebuild();media.sync(model.time,false,false,{forceSeek:true});renderer.render();
    let savedOK=false;try{savedOK=await autosave.flush(true)===true;}catch(e){}
    if(!savedOK)warnings.add('Penyimpanan lokal gagal: unduh proyek untuk menyimpan perubahan.');
    const message=targets.length+' layer berhasil diganti. '+[...warnings].join(' ');if(token===epoch)status(message,!savedOK);if(model.project?.id===project.id)toast('Media template berhasil diganti');
@@ -59253,7 +59303,7 @@ const OMSTemplateEditor=(()=>{
   }catch(e){if(token===epoch)status(e.message,true);throw e;}
   finally{if(pending===controller)pending=null;if(root){renderSlots();update(true);}}
  }
- function pick(){const slot=slots.find(s=>s.key===selectedKey);if(!slot||pending)return;const input=root.querySelector('[data-template-file]');input.accept=omsMediaAccept(slot.type);input.value='';input.dataset.key=slot.key;omsPickMediaInput(input,slot.type);}
+ function pick(){const slot=slots.find(s=>s.key===selectedKey);if(!slot||pending)return;const input=root.querySelector('[data-template-file]');const k=slot.type==='audio'?'audio':'visual';input.value='';input.dataset.key=slot.key;omsPickMediaInput(input,k);}
  function close({refit=true}={}){
   if(!root)return;epoch++;pending?.abort();thumbnails.dispose();if(seekFrame)cancelAnimationFrame(seekFrame);seekFrame=0;clock.stop({continuePreRender:false});resizeObserver?.disconnect();resizeObserver=null;
   const previous=root,restore=saved;root=null;saved=null;slots=[];selectedKey=null;document.body.classList.remove('omsTemplateOpen');
