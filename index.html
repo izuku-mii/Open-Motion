@@ -59458,7 +59458,7 @@ const OMSTemplateEditor=(()=>{
  const FIT_LABELS={fill:'Isi',fit:'Sesuai',stretch:'Regangkan'};
  function settingsStore(){try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')||{};}catch(e){return {};}}
  function projectBucket(store){const id=String(model.project?.id||'default');return store[id]||(store[id]={});}
- function settingsFor(key){const raw=projectBucket(settingsStore())[key]||{};return{fit:FIT_MODES[raw.fit]!==undefined?raw.fit:'stretch',offset:raw.offset===true};}
+ function settingsFor(key){const raw=projectBucket(settingsStore())[key]||{};return{fit:FIT_MODES[raw.fit]!==undefined?raw.fit:'fill',offset:raw.offset===true};}
  function saveSettings(key,value){try{const store=settingsStore();projectBucket(store)[key]={fit:value.fit,offset:!!value.offset};localStorage.setItem(SETTINGS_KEY,JSON.stringify(store));}catch(e){}}
  function closeSettings(){root?.querySelector('.omsTemplateSettings')?.remove();for(const g of root?.querySelectorAll('.omsTemplateGear[aria-expanded=true]')||[])g.setAttribute('aria-expanded','false');}
  function openSettings(key){
@@ -59497,8 +59497,10 @@ const OMSTemplateEditor=(()=>{
    if(mode!=='stretch'&&meta.width&&meta.height&&state.w>0&&state.h>0){
     if(animated('w')||animated('h')){warnings.add('Ukuran layer beranimasi tidak diubah.');}
     else{
-     const out=[0,0];core.fitRect(meta.width,meta.height,state.w,state.h,FIT_MODES[mode],out);
-     l.w=out[0];l.h=out[1];
+     const fx=Math.abs(+state.scaleX)||1,fy=Math.abs(+state.scaleY)||1,out=[0,0];
+     // Work in on-screen size so a non-uniform layer scale cannot squash the media.
+     core.fitRect(meta.width,meta.height,state.w*fx,state.h*fy,FIT_MODES[mode],out);
+     l.w=out[0]/fx;l.h=out[1]/fy;
      if(opts.offset&&!animated('x')&&!animated('y')){
       const sx=+state.scaleX||1,sy=+state.scaleY||1,ax=Number.isFinite(+l.anchorX)?+l.anchorX:.5,ay=Number.isFinite(+l.anchorY)?+l.anchorY:.5;
       const rot=(+state.rotation||0)*Math.PI/180,c=Math.cos(rot),s=Math.sin(rot);
