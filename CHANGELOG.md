@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19 — Fix blend Subtract & Divide di mesin GPU AM
+
+- `AMBlendMath.blendMode()` berhenti di mode 18, sehingga Subtract (19) dan Divide (20) jatuh ke "Lighter Color". Layer AM dengan blending Subtract/Divide jadi terlalu terang (highlight jebol putih), mis. resep "HD" (Copy Background + Gaussian Blur + Exposure + Subtract + Overlay).
+- Tambah `Subtract = max(backdrop - source, 0)` dan `Divide = min(1, backdrop / source)`, sama dengan shader `com.alightcreative.blend.subtract/divide` dan renderer 2D.
+- Diuji headless (SwiftShader): Rectangle 1 saja turun dari rata-rata kecerahan 99 ke 37 (sebelumnya tetap 99).
+
 ## 2026-12-19 — Import AM via API shouu (proyek > 5 MB)
 
 - Import link share Alight Motion sekarang memakai `https://api.shouu.biz.id/download/alightmotion/project?url=`, lalu ZIP diunduh dari `https://api.shouu.biz.id/download/file/<nama>.zip`. Awalan `/home/container/tmp/` dari respons dibuang; hanya nama berkas yang dipakai.
