@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19 — Tema warna (Original / Blue / Crimson) & loading Material 3
+
+- Tombol palet di header beranda membuka pilihan tema: Original (tosca bawaan), Blue, Crimson. Pilihan disimpan di `localStorage` (`oms_theme`), diterapkan sebelum halaman tampil (tanpa kedip) dan ikut mengubah `theme-color` browser.
+- Warna aksen di CSS (±400 baris) dipindah ke variabel `--accent`, `--accent-soft`, `--accent-pale`, `--accent-rgb`; warna dasar gelap (`--bg`, `--panel`, `--line`) juga berubah per tema. Warna seleksi di canvas memakai `window.OMS_ACCENT`.
+- Splash screen memakai loading indicator ala Material 3 Expressive (bentuk bergelombang yang berubah dan berputar, warna mengikuti tema, menghormati `prefers-reduced-motion`) menggantikan spinner iOS.
+
 ## 2026-12-19 — Fix blend Subtract & Divide di mesin GPU AM
 
 - `AMBlendMath.blendMode()` berhenti di mode 18, sehingga Subtract (19) dan Divide (20) jatuh ke "Lighter Color". Layer AM dengan blending Subtract/Divide jadi terlalu terang (highlight jebol putih), mis. resep "HD" (Copy Background + Gaussian Blur + Exposure + Subtract + Overlay).
