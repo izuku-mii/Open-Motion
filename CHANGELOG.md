@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19 — Import AM via API shouu (proyek > 5 MB)
+
+- Import link share Alight Motion sekarang memakai `https://api.shouu.biz.id/download/alightmotion/project?url=`, lalu ZIP diunduh dari `https://api.shouu.biz.id/download/file/<nama>.zip`. Awalan `/home/container/tmp/` dari respons dibuang; hanya nama berkas yang dipakai.
+- Proyek di atas 5 MB (mis. 14 MB) kini bisa diimpor langsung; batas ZIP 512 MB, tidak lagi bergantung pada resolver lama.
+- Cache service worker dinaikkan agar pengguna mendapat versi baru.
+
 ## 2026-12-07 — Interface Localization
 
 - Update core labels across the 14 supported languages, including mobile navigation, link and QR import, project settings, export, and credits.

@@ -32211,6 +32211,7 @@ const AMNativeSceneImporter={
 };
 
 const AM_LINK_BRIDGE_ORIGIN=window.AM_RESOLVER_OVERRIDE||localStorage.getItem('om_am_resolver')||"https://resolver.openmotionapp.my.id/";
+const AM_SHOUU_API="https://api.shouu.biz.id/";
 const AM_LINK_PACKAGE_API=AM_LINK_BRIDGE_ORIGIN?new URL('api/am/project',AM_LINK_BRIDGE_ORIGIN).href:null;
 const AM_LINK_RUNTIME_ORIGIN=AM_LINK_BRIDGE_ORIGIN;
 // Anonymous & Premium AM imports.
@@ -32583,7 +32584,39 @@ const AMLinkPackageImporter={
     if(!/^[a-f0-9]{32}$/.test(payload.packageId||''))throw Error('Identitas paket AM tidak valid.');
     this.currentPackageId=payload.packageId;return payload;
   },
+  // Resolver shouu: link share -> JSON {result.path} -> ZIP dari /download/file/<nama>.zip (tanpa batas 5 MB).
+  async resolveShouu(link,project=''){
+    link=this.cleanShareLink(link);
+    let cache=AMCloudPackage.cache;
+    if(!cache||cache.link!==link){
+      const meta=new URL('download/alightmotion/project',AM_SHOUU_API);meta.searchParams.set('url',link);
+      let response;try{response=await this.fetchTimed(meta.href,{credentials:'omit'},120000)}catch{throw Error('API shouu tidak dapat dihubungi. Periksa koneksi lalu coba lagi.')}
+      let data;try{data=await response.json()}catch{}
+      if(!response.ok||!data?.status||!data.result?.ok){throw Error(amImportDisplayText(data?.message||data?.error||data?.result?.error||('API shouu HTTP '+response.status)))}
+      // Buang /home/container/tmp/ dan ambil nama berkas saja (am_xxx.zip).
+      const name=String(data.result.path||'').split(/[\\/]/).pop();
+      if(!/^[A-Za-z0-9_.-]+\.zip$/.test(name))throw Error('Nama paket dari API shouu tidak valid.');
+      const zipUrl=new URL('download/file/'+encodeURIComponent(name),AM_SHOUU_API);
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),900000);
+      try{
+        const res=await fetch(zipUrl.href,{credentials:'omit',signal:controller.signal});
+        if(!res.ok)throw Error('Unduhan paket AM gagal (HTTP '+res.status+').');
+        const bytes=await AMCloudPackage.read(res.body,AMCloudPackage.maxZip);
+        cache=await AMCloudPackage.indexProjects(bytes,link);
+      }catch(error){
+        if(controller.signal.aborted)throw Error('Unduhan paket AM melewati batas waktu. Coba impor lagi.');
+        throw error;
+      }finally{clearTimeout(timer)}
+    }
+    const payload=AMCloudPackage.selectProject(cache,project,'shouu',link);
+    payload.resolver='shouu-am';payload.title=payload.title||'';
+    this.currentPackageId=payload.packageId;
+    return payload;
+  },
   async resolve(link,project='',provider='auto'){
+    return this.resolveShouu(link,project);
+  },
+  async resolveLegacy(link,project='',provider='auto'){
     if(provider==='direct'){const payload=await AMCloudPackage.resolveDirect(this.cleanShareLink(link),project);this.currentPackageId=payload.packageId;return payload}
     if(provider==='premium')throw Error('Akun premium AM saat ini tidak berfungsi. Gunakan opsi resmi 5 MB, atau impor XML + media lokal untuk proyek > 5 MB.');
     const automatic=provider==='auto';
