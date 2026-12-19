@@ -4339,6 +4339,8 @@ body.omsExportPseudoFullscreen{overflow:hidden!important;overscroll-behavior:non
 .omsTemplateThumb{width:100%;height:72px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#10131b;overflow:hidden;position:relative}.omsTemplateThumb canvas{width:100%;height:100%;object-fit:contain}.omsTemplateGlyph{font-size:25px;color:var(--muted,#9ba3b8)}.omsTemplateThumb[data-state=loading]::after{content:'…';position:absolute;bottom:1px;right:6px;color:var(--muted,#9ba3b8)}
 .omsTemplateSlot strong{flex:none;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}.omsTemplateSlot small{flex:none;font-size:10px;color:var(--muted,#9ba3b8);line-height:1.3;white-space:pre-line}.omsTemplateStatus{flex:none;height:30px;font-size:11px;line-height:15px;margin:0;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}.omsTemplateStatus[data-error=true]{color:#ff9c9c}
 .omsTemplateActions{display:flex;flex:none;gap:6px;min-width:0}.omsTemplateActions [data-template-replace]{flex:1;min-width:0}.omsTemplateActions [data-template-undo],.omsTemplateActions [data-template-redo]{flex:none;width:40px;font-size:19px;padding:5px}.omsTemplateEmpty{flex:1;min-height:0;overflow:auto;padding:10px;border:1px dashed var(--line,#30364c);border-radius:8px;font-size:12px;line-height:1.4}.omsTemplateEmpty[hidden]{display:none}
+.omsTemplateSlotWrap{position:relative;min-width:0;display:flex}.omsTemplateSlotWrap>.omsTemplateSlot{flex:1;min-width:0}.omsTemplateEditor .omsTemplateGear{position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border-radius:50%;font-size:16px;line-height:1;background:rgba(10,12,20,.78);display:flex;align-items:center;justify-content:center}.omsTemplateEditor .omsTemplateGear[aria-expanded=true]{border-color:var(--accent,#27d3b5);color:var(--accent,#27d3b5)}
+.omsTemplateSettings{position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}.omsTemplateSettingsCard{width:min(520px,100%);box-sizing:border-box;background:var(--panel,#1a1d2d);border:1px solid var(--line,#30364c);border-radius:14px 14px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}.omsTemplateSettingsCard header{display:flex;align-items:center;gap:8px}.omsTemplateSettingsCard header strong{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.omsTemplateSettingsGroup{display:flex;flex-direction:column;gap:6px}.omsTemplateSettingsGroup>span{font-size:11px;color:var(--muted,#9ba3b8)}.omsTemplateSegment{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.omsTemplateEditor .omsTemplateSegment button[aria-pressed=true]{border-color:var(--accent,#27d3b5);color:var(--accent,#27d3b5);background:color-mix(in srgb,var(--accent,#27d3b5) 14%,transparent)}.omsTemplateSwitch{display:flex;align-items:center;gap:10px;font-size:13px;min-height:40px}.omsTemplateSwitch input{width:20px;height:20px;accent-color:var(--accent,#27d3b5)}.omsTemplateSettingsCard small{font-size:11px;line-height:1.4;color:var(--muted,#9ba3b8)}
 .omsTemplateNextMenu{position:absolute;right:10px;top:48px;z-index:3;background:var(--panel,#1a1d2d);border:1px solid var(--line,#30364c);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:180px}.omsTemplateNextMenu[hidden]{display:none}
 body.omsTemplateOpen{overflow:hidden}.omsTemplateEditor .omsEditorAmbientSurface{display:none}
 #drawer .drawerBody button.omsSettingsAction{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:center;min-height:42px;width:100%;margin-top:8px;padding:8px 12px;border:1px solid var(--line,#30364c);border-radius:10px;background:var(--panel2,#202437);color:var(--text,#f2f4fb);font:inherit;font-size:12px;cursor:pointer}#drawer .drawerBody #omsOpenTemplateEditor{color:var(--accent,var(--accent));border-color:var(--accent,var(--accent))}
@@ -8516,6 +8518,90 @@ body #desktopCanvasSplitToolbarBtn,
       </footer>
     </section>
   </div>
+<script id="oms-timeline-core">
+/* Open Motion timeline core (JS reference + optional Rust/WASM backend).
+   Same maths as timeline-core/src/lib.rs. If assets/timeline_core.wasm exists and passes
+   a self-test against the JS code, it is used automatically; otherwise JS runs. */
+(function(){
+'use strict';
+var EPS=1e-3,FILL=0,FIT=1,STRETCH=2;
+var js={
+ layoutClips:function(starts,durs,px,pad,minW,outL,outW){
+  var n=Math.min(starts.length,durs.length,outL.length,outW.length);
+  for(var i=0;i<n;i++){outL[i]=pad+starts[i]*px;var w=durs[i]*px;outW[i]=w>minW?w:minW;}
+ },
+ layoutKeys:function(times,px,pad,off,out){
+  var n=Math.min(times.length,out.length);
+  for(var i=0;i<n;i++)out[i]=pad+times[i]*px+off;
+ },
+ rippleShifts:function(starts,pivots,deltas,out){
+  var m=Math.min(pivots.length,deltas.length),n=Math.min(starts.length,out.length);
+  for(var i=0;i<n;i++){var s=0;for(var j=0;j<m;j++)if(starts[i]>=pivots[j]-EPS)s+=deltas[j];out[i]=s;}
+ },
+ fitRect:function(sw,sh,fw,fh,mode,out){
+  var valid=sw>0&&sh>0&&fw>0&&fh>0;
+  if(!valid||mode===STRETCH){out[0]=fw;out[1]=fh;return;}
+  var a=sw/sh,f=fw/fh,wider=a>f;
+  if(mode===FIT){if(wider){out[0]=fw;out[1]=fw/a;}else{out[0]=fh*a;out[1]=fh;}}
+  else if(wider){out[0]=fh*a;out[1]=fh;}
+  else{out[0]=fw;out[1]=fw/a;}
+ }
+};
+var core={backend:'js',FILL:FILL,FIT:FIT,STRETCH:STRETCH,EPS:EPS};
+Object.keys(js).forEach(function(k){core[k]=js[k];});
+core.js=js;
+
+function useWasm(ex){
+ var mem=function(){return new Float64Array(ex.memory.buffer);};
+ function put(arr){var p=ex.tl_alloc(arr.length);mem().set(arr,p/8);return p;}
+ function take(p,n){return Array.prototype.slice.call(mem().subarray(p/8,p/8+n));}
+ return {
+  layoutClips:function(starts,durs,px,pad,minW,outL,outW){
+   var n=Math.min(starts.length,durs.length,outL.length,outW.length);if(!n)return;
+   var a=put(starts),b=put(durs),l=ex.tl_alloc(n),w=ex.tl_alloc(n);
+   ex.tl_layout_clips(a,b,n,px,pad,minW,l,w);
+   var L=take(l,n),W=take(w,n);for(var i=0;i<n;i++){outL[i]=L[i];outW[i]=W[i];}
+   ex.tl_free(a,starts.length);ex.tl_free(b,durs.length);ex.tl_free(l,n);ex.tl_free(w,n);
+  },
+  layoutKeys:function(times,px,pad,off,out){
+   var n=Math.min(times.length,out.length);if(!n)return;
+   var a=put(times),o=ex.tl_alloc(n);ex.tl_layout_keys(a,n,px,pad,off,o);
+   var R=take(o,n);for(var i=0;i<n;i++)out[i]=R[i];ex.tl_free(a,times.length);ex.tl_free(o,n);
+  },
+  rippleShifts:function(starts,pivots,deltas,out){
+   var n=Math.min(starts.length,out.length),m=Math.min(pivots.length,deltas.length);if(!n)return;
+   var s=put(starts),pv=put(pivots.length?pivots:[0]),d=put(deltas.length?deltas:[0]),o=ex.tl_alloc(n);
+   ex.tl_ripple_shifts(s,n,pv,d,m,o);var R=take(o,n);for(var i=0;i<n;i++)out[i]=R[i];
+   ex.tl_free(s,starts.length);ex.tl_free(pv,Math.max(1,pivots.length));ex.tl_free(d,Math.max(1,deltas.length));ex.tl_free(o,n);
+  },
+  fitRect:function(sw,sh,fw,fh,mode,out){
+   var o=ex.tl_alloc(2);ex.tl_fit_rect(sw,sh,fw,fh,mode,o);var R=take(o,2);out[0]=R[0];out[1]=R[1];ex.tl_free(o,2);
+  }
+ };
+}
+function selfTest(w){
+ var s=[0,2.5,7],d=[1,3,.1],aL=[0,0,0],aW=[0,0,0],bL=[0,0,0],bW=[0,0,0];
+ js.layoutClips(s,d,37.5,98,22,aL,aW);w.layoutClips(s,d,37.5,98,22,bL,bW);
+ var r1=[0,0,0],r2=[0,0,0];js.rippleShifts(s,[2.5,7],[1.5,-.5],r1);w.rippleShifts(s,[2.5,7],[1.5,-.5],r2);
+ var f1=[0,0],f2=[0,0];js.fitRect(1920,1080,1080,1920,FIT,f1);w.fitRect(1920,1080,1080,1920,FIT,f2);
+ var k1=[0,0,0],k2=[0,0,0];js.layoutKeys(s,37.5,98,-3,k1);w.layoutKeys(s,37.5,98,-3,k2);
+ var all=[[aL,bL],[aW,bW],[r1,r2],[f1,f2],[k1,k2]];
+ return all.every(function(p){return p[0].every(function(v,i){return Math.abs(v-p[1][i])<1e-9;});});
+}
+core.loadWasm=function(url){
+ if(typeof WebAssembly==='undefined'||typeof fetch!=='function')return Promise.resolve(false);
+ return fetch(url||'./assets/timeline_core.wasm').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();})
+  .then(function(b){return WebAssembly.instantiate(b,{});})
+  .then(function(m){
+   var ex=m.instance.exports;if(!ex.tl_alloc||!ex.tl_layout_clips||ex.tl_version()!==1)throw 0;
+   var w=useWasm(ex);if(!selfTest(w))throw 0;
+   Object.keys(w).forEach(function(k){core[k]=w[k];});core.backend='wasm';return true;
+  }).catch(function(){return false;});
+};
+window.omsTimelineCore=core;
+core.ready=core.loadWasm();
+})();
+</script>
 <script>
 (() => {
   const notice = document.getElementById('experimentalNotice');
@@ -18587,7 +18673,12 @@ class TimelineController{
 
     this.px=nextPx;
     if(persist)this.persistProjectTimelineZoom(this.px);
-    this.rebuild();
+    // Fast path: reposition existing clips/keyframes (timeline-core) and run the full
+    // rebuild once the zoom settles. Falls back to rebuild when the DOM does not match.
+    if(this.relayoutForZoom()){
+      clearTimeout(this._zoomSettleTimer);
+      this._zoomSettleTimer=setTimeout(()=>{this._zoomSettleTimer=0;if(model.project){this.rebuild();this.updatePlayhead()}},180);
+    }else this.rebuild();
 
     if(this.isCentered()){
       this.syncingScroll=true;
@@ -18604,6 +18695,41 @@ class TimelineController{
       });
     }
     this.updateZoomBadge();
+  }
+
+  relayoutForZoom(){
+    const core=window.omsTimelineCore;
+    if(!core||!model.project)return false;
+    const tracks=$('#tracks'),ruler=$('#ruler'),inner=$('#timelineInner');
+    if(!tracks||!ruler||!inner)return false;
+    const rows=tracks.children,list=ui?.timelineLayersForRender?.()||(model.layers||[]);
+    if(rows.length!==list.length||this._keyframeLaneSignature!==this.keyframeLaneStateSignature())return false;
+    const clips=[],starts=[],durs=[],keys=[],kt=[];
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i];
+      if(row.dataset.layerId!==list[i].id)return false;
+      const lane=row.querySelector(':scope>.trackLane'),clip=lane?.querySelector(':scope>.clip');
+      if(!clip)return false;
+      clips.push(clip);starts.push(+list[i].start||0);durs.push(+list[i].duration||0);
+      for(const d of lane.querySelectorAll(':scope>.kf')){
+        const t=parseFloat(d.dataset.kfVt);
+        if(!Number.isFinite(t))return false;
+        keys.push(d);kt.push(t);
+      }
+    }
+    this.syncProjectZoom();
+    const pad=this.centerPad(),px=this.px;
+    inner.style.width=this.width()+'px';
+    ruler.innerHTML='';
+    this.renderTimeRuler(ruler,pad);
+    window.omsTimelinePreRender?.renderIndicator(ruler,pad);
+    const cl=new Array(clips.length),cw=new Array(clips.length),kl=new Array(keys.length);
+    core.layoutClips(starts,durs,px,pad,22,cl,cw);
+    core.layoutKeys(kt,px,pad,-3,kl);
+    for(let i=0;i<clips.length;i++){clips[i].style.left=cl[i]+'px';clips[i].style.width=cw[i]+'px'}
+    for(let i=0;i<keys.length;i++)keys[i].style.left=kl[i]+'px';
+    this.updatePlayhead();
+    return true;
   }
 
   updateRulerVertical(){
@@ -19100,6 +19226,7 @@ class TimelineController{
           }
           d.setAttribute('aria-label',d.title);
           const visibleTime=members?frame/this.projectFPS():k.t;
+          d.dataset.kfVt=String(visibleTime);
           d.style.left=(pad+visibleTime*this.px-3)+'px';
 
           const keyframeInteractive=this.keyframeInteractionAllowed();
@@ -59280,7 +59407,10 @@ const OMSTemplateEditor=(()=>{
    const name=document.createElement('strong');name.textContent=slot.name;const detail=document.createElement('small');
    const first=Math.min(...slot.layers.map(l=>+l.start||0)),end=Math.max(...slot.layers.map(l=>(+l.start||0)+(+l.duration||0)));
    detail.textContent=(slot.type==='image'?'Foto':slot.type==='video'?'Video':'Audio')+' · '+slot.layers.length+' layer'+(locked(slot)?' · terkunci':'')+'\n'+label(first)+' – '+label(end);
-   button.append(thumb,name,detail);button.onclick=()=>{select(slot.key);seek(first);};grid.append(button);thumbnails.attach(thumb,slot);
+   button.append(thumb,name,detail);button.onclick=()=>{select(slot.key);seek(first);};
+   const wrap=document.createElement('div');wrap.className='omsTemplateSlotWrap';
+   const gear=document.createElement('button');gear.type='button';gear.className='omsTemplateGear';gear.textContent='⚙';gear.title='Pengaturan';gear.setAttribute('aria-label','Pengaturan '+slot.name);gear.setAttribute('aria-haspopup','dialog');gear.setAttribute('aria-expanded','false');gear.onclick=e=>{e.stopPropagation();openSettings(slot.key);};
+   wrap.append(button,gear);grid.append(wrap);thumbnails.attach(thumb,slot);
   }
   root.querySelector('[data-template-empty]').hidden=!!slots.length;
   root.querySelector('[data-template-replace]').disabled=pending||!slots.length||locked(slots.find(s=>s.key===selectedKey)||{layers:[]});
@@ -59323,6 +59453,90 @@ const OMSTemplateEditor=(()=>{
    el.src=url;if(type!=='image')el.load();
   });
  }
+ // ---- Slot settings: fit mode + Auto layer offset (per slot, stored per project) ----
+ const SETTINGS_KEY='oms.templateSlotSettings.v1',FIT_MODES={fill:0,fit:1,stretch:2};
+ const FIT_LABELS={fill:'Isi',fit:'Sesuai',stretch:'Regangkan'};
+ function settingsStore(){try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')||{};}catch(e){return {};}}
+ function projectBucket(store){const id=String(model.project?.id||'default');return store[id]||(store[id]={});}
+ function settingsFor(key){const raw=projectBucket(settingsStore())[key]||{};return{fit:FIT_MODES[raw.fit]!==undefined?raw.fit:'stretch',offset:raw.offset===true};}
+ function saveSettings(key,value){try{const store=settingsStore();projectBucket(store)[key]={fit:value.fit,offset:!!value.offset};localStorage.setItem(SETTINGS_KEY,JSON.stringify(store));}catch(e){}}
+ function closeSettings(){root?.querySelector('.omsTemplateSettings')?.remove();for(const g of root?.querySelectorAll('.omsTemplateGear[aria-expanded=true]')||[])g.setAttribute('aria-expanded','false');}
+ function openSettings(key){
+  if(!root||pending)return;select(key);closeSettings();
+  const slot=slots.find(s=>s.key===key);if(!slot)return;
+  const visual=slot.type!=='audio',timed=slot.type!=='image',state=settingsFor(key);
+  const sheet=document.createElement('div');sheet.className='omsTemplateSettings';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Pengaturan slot');
+  const card=document.createElement('div');card.className='omsTemplateSettingsCard';
+  const head=document.createElement('header');const title=document.createElement('strong');title.textContent='Pengaturan · '+slot.name;
+  const close=document.createElement('button');close.type='button';close.setAttribute('aria-label','Tutup');close.textContent='✕';close.onclick=closeSettings;head.append(title,close);card.append(head);
+  if(visual){
+   const group=document.createElement('div');group.className='omsTemplateSettingsGroup';
+   const cap=document.createElement('span');cap.textContent='Pas ke bingkai';group.append(cap);
+   const row=document.createElement('div');row.className='omsTemplateSegment';
+   for(const mode of ['fill','fit','stretch']){
+    const b=document.createElement('button');b.type='button';b.dataset.tsFit=mode;b.textContent=FIT_LABELS[mode];b.setAttribute('aria-pressed',String(state.fit===mode));
+    b.onclick=()=>{state.fit=mode;saveSettings(key,state);for(const x of row.children)x.setAttribute('aria-pressed',String(x.dataset.tsFit===mode));};row.append(b);
+   }
+   group.append(row);card.append(group);
+  }
+  const label=document.createElement('label');label.className='omsTemplateSwitch';
+  const box=document.createElement('input');box.type='checkbox';box.dataset.tsOffset='1';box.checked=state.offset;
+  box.onchange=()=>{state.offset=box.checked;saveSettings(key,state);};
+  const text=document.createElement('span');text.textContent='Auto layer offset';label.append(box,text);card.append(label);
+  const hint=document.createElement('small');
+  hint.textContent=(visual?'Pusat layer dijaga saat ukuran berubah. ':'')+(timed?'Durasi layer mengikuti media baru dan layer setelahnya bergeser otomatis.':'Tidak ada pergeseran waktu untuk foto.');
+  card.append(hint);sheet.append(card);sheet.addEventListener('click',e=>{if(e.target===sheet)closeSettings();});
+  root.append(sheet);
+  root.querySelector('[data-template-slot="'+CSS.escape(key)+'"]')?.parentElement?.querySelector('.omsTemplateGear')?.setAttribute('aria-expanded','true');
+ }
+ // Resizes/re-centres one replaced layer. Returns a time change for the ripple pass, or null.
+ function applyLayout(l,state,meta,opts,slot,switched,fps,warnings){
+  const core=window.omsTimelineCore,animated=name=>l.kf&&Array.isArray(l.kf[name])&&l.kf[name].length>0;
+  if(l.type==='image'||l.type==='video'){
+   const mode=opts.fit;
+   if(mode!=='stretch'&&meta.width&&meta.height&&state.w>0&&state.h>0){
+    if(animated('w')||animated('h')){warnings.add('Ukuran layer beranimasi tidak diubah.');}
+    else{
+     const out=[0,0];core.fitRect(meta.width,meta.height,state.w,state.h,FIT_MODES[mode],out);
+     l.w=out[0];l.h=out[1];
+     if(opts.offset&&!animated('x')&&!animated('y')){
+      const sx=+state.scaleX||1,sy=+state.scaleY||1,ax=Number.isFinite(+l.anchorX)?+l.anchorX:.5,ay=Number.isFinite(+l.anchorY)?+l.anchorY:.5;
+      const rot=(+state.rotation||0)*Math.PI/180,c=Math.cos(rot),s=Math.sin(rot);
+      const vec=(w,h)=>{const ox=(.5-ax)*w*sx,oy=(.5-ay)*h*sy;return[ox*c-oy*s,ox*s+oy*c];};
+      const a=vec(state.w,state.h),b=vec(l.w,l.h);l.x=(+state.x||0)+a[0]-b[0];l.y=(+state.y||0)+a[1]-b[1];
+     }
+     warnings.add('Media dipasang dengan mode '+FIT_LABELS[mode]+'.');
+    }
+   }
+  }
+  if(opts.offset&&!switched&&slot.type!=='image'){
+   const oldSrcRaw=opts.src.get(l),oldSrc=Number.isFinite(oldSrcRaw)&&oldSrcRaw>0?oldSrcRaw:+state.sourceDuration,newSrc=+meta.duration,speed=Math.min(4,Math.max(.25,+l.playbackRate||1));
+   const tail=state.sourceOut==null||!Number.isFinite(+state.sourceOut)||+state.sourceOut>=oldSrc-.05;
+   if(Number.isFinite(oldSrc)&&oldSrc>0&&Number.isFinite(newSrc)&&newSrc>0&&tail){
+    const delta=(newSrc-oldSrc)/speed;
+    if(Math.abs(delta)>=1/fps){
+     const before=+state.duration||0,next=Math.max(1/fps,before+delta);l.duration=next;l.sourceOut=null;
+     return{pivot:(+state.start||0)+before,delta:next-before};
+    }
+   }
+  }
+  return null;
+ }
+ function rippleLayers(ripples,targets,warnings){
+  if(!ripples.length)return;
+  const core=window.omsTimelineCore,layers=model.layers.filter(l=>!l.locked||targets.includes(l));
+  const starts=layers.map(l=>+l.start||0),out=new Array(layers.length).fill(0);
+  core.rippleShifts(starts,ripples.map(r=>r.pivot),ripples.map(r=>r.delta),out);
+  let end=0;
+  layers.forEach((l,i)=>{
+   const shift=out[i];
+   if(shift){l.start=Math.max(0,(+l.start||0)+shift);for(const keys of Object.values(l.kf||{}))if(Array.isArray(keys))for(const k of keys)if(Number.isFinite(+k.t))k.t=Math.max(0,+k.t+shift);}
+   end=Math.max(end,(+l.start||0)+(+l.duration||0));
+  });
+  if(model.layers.some(l=>l.locked&&!targets.includes(l)))warnings.add('Layer terkunci tidak ikut digeser.');
+  try{model.ensureProjectDuration(end);}catch(e){}
+  warnings.add('Auto layer offset: layer setelahnya digeser mengikuti durasi baru.');
+ }
  async function replace(key,file){
   if(pending)throw Error('Tunggu penggantian yang sedang berjalan.');
   const slot=collect().find(s=>s.key===key);if(!slot)throw Error('Slot media tidak ditemukan.');
@@ -59338,7 +59552,7 @@ const OMSTemplateEditor=(()=>{
    if(controller.signal.aborted||token!==epoch||model.project!==project||targets.some(l=>!model.layers.includes(l))||locked(slot))throw Error('Proyek/slot berubah; penggantian dibatalkan.');
    // Capture before assigning the new asset. History retains old blobs for Undo.
    const backup=model.snapshot({includeMedia:false}),oldPast=[...history.past],oldFuture=[...history.future],warnings=new Set();
-   history.push();const assetId=uid('asset');let source;
+   history.push();const assetId=uid('asset');let source;const opts={...settingsFor(key),src:new Map()},ripples=[],fps=Math.max(1,+project.fps||30);
    try{
     source=mediaAssets.attachBlob(assetId,file);if(!source)throw Error('Sumber pengganti tidak dapat disimpan.');
     for(const l of targets){
@@ -59346,8 +59560,8 @@ const OMSTemplateEditor=(()=>{
      // A never-warmed/offscreen clip still has sourceOut=null. Resolve its
      // existing logical trim before relink: Number(null) must not become zero.
      if(!switched&&slot.type!=='image'&&state.sourceOut==null)state.sourceOut=mediaClipMap(l,+l.start||0).sourceOut;
-     state.relinkLogicalSourceOut=state.sourceOut;const aspect=meta.width&&meta.height?meta.width/meta.height:NaN;
-     const ratioWarning=timing.aspectWarning(l,state,aspect);if(ratioWarning)warnings.add('Rasio sumber berbeda; ukuran/transform layer tetap dipertahankan.');
+     state.relinkLogicalSourceOut=state.sourceOut;if(!switched&&slot.type!=='image'){let od=NaN;try{od=mediaClipMap(l,+l.start||0).sourceDuration;}catch(e){}opts.src.set(l,od);}const aspect=meta.width&&meta.height?meta.width/meta.height:NaN;
+     const ratioWarning=timing.aspectWarning(l,state,aspect);if(ratioWarning&&opts.fit==='stretch')warnings.add('Rasio sumber berbeda; ukuran/transform layer tetap dipertahankan.');
      model.disposeLayerRuntime(l);l.assetId=assetId;l.dataUrl=source;l.templateMediaName=file.name||'Media pengganti';
      // Waveforms and per-source metadata must not follow the previous asset.
      for(const name of ['audioWave','audioWaveL','audioWaveR','audioWaveDuration','waveformPending','waveformError','sourceFPS','sourceCodec','sourceBitrate'])delete l[name];
@@ -59355,12 +59569,14 @@ const OMSTemplateEditor=(()=>{
      else timing.restore(l,state);
      if(!switched&&slot.type!=='image'){const info=timing.reconcile(l,state,meta.duration);if(info.short)warnings.add(slot.type==='video'?'Sumber lebih pendek: bagian yang kurang memakai frame terakhir.':'Sumber lebih pendek: bagian yang kurang menjadi hening.');}
      for(const inst of l.effectStack||[])if(inst.matte){delete inst.matte;warnings.add('Mask AI lama dilepas. Proses AI ulang untuk media baru; parameter efek tetap ada.');}
+     const change=applyLayout(l,state,meta,opts,slot,switched,fps,warnings);if(change)ripples.push(change);
      bus.emit('layer:texture-release',l.id);
     }
+    rippleLayers(ripples,targets,warnings);
     // Native lazy hydration avoids opening all offscreen video decoders at once.
     for(const l of targets)model.hydratePreviewLayer(l);
    }catch(e){model.restore(backup,{preserveTime:true});history.past=oldPast;history.future=oldFuture;history.pruneAssets();throw e;}
-   selectedKey=kind+':'+assetId;window.omsHighPriorityFeatures.changed('template-media-replace');timeline.rebuild();media.sync(model.time,false,false,{forceSeek:true});renderer.render();
+   {const next=kind+':'+assetId;saveSettings(next,{fit:opts.fit,offset:opts.offset});selectedKey=next;}window.omsHighPriorityFeatures.changed('template-media-replace');timeline.rebuild();media.sync(model.time,false,false,{forceSeek:true});renderer.render();
    let savedOK=false;try{savedOK=await autosave.flush(true)===true;}catch(e){}
    if(!savedOK)warnings.add('Penyimpanan lokal gagal: unduh proyek untuk menyimpan perubahan.');
    const message=targets.length+' layer berhasil diganti. '+[...warnings].join(' ');if(token===epoch)status(message,!savedOK);if(model.project?.id===project.id)toast('Media template berhasil diganti');

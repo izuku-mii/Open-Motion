@@ -1,0 +1,11 @@
+global.window={};global.fetch=undefined;
+require(require('path').join(__dirname,'../../assets/timeline-core.js'));
+const c=window.omsTimelineCore,assert=require('assert');
+let l=[0,0],w=[0,0];c.layoutClips([0,2],[.1,3],55,100,22,l,w);assert.deepEqual(l,[100,210]);assert.deepEqual(w,[22,165]);
+let k=[0,0];c.layoutKeys([0,1],10,5,-3,k);assert.deepEqual(k,[2,12]);
+let o=[0,0,0,0];c.rippleShifts([0,5,5.0005,9],[5],[2],o);assert.deepEqual(o,[0,2,2,2]);
+o=[0,0,0];c.rippleShifts([0,5,9],[5,9],[2,-1],o);assert.deepEqual(o,[0,2,1]);
+const f=(a,b,m)=>{const r=[0,0];c.fitRect(a,b,100,100,m,r);return r};
+assert.deepEqual(f(200,100,1),[100,50]);assert.deepEqual(f(200,100,0),[200,100]);assert.deepEqual(f(200,100,2),[100,100]);
+assert.deepEqual(f(100,200,1),[50,100]);assert.deepEqual(f(100,200,0),[100,200]);assert.deepEqual(f(0,0,1),[100,100]);
+console.log('core JS tests OK, backend=',c.backend);

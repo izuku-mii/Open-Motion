@@ -47,3 +47,9 @@ The audit covers 315 unique effect definitions from Alight Motion 5.0.273.102842
 - **End-to-end compatibility and release.** Run broader cross-category, keyframe, and AM Link/XML regressions on representative projects. Compare against the original Android app on a physical device and verify the experimental runtime against the current public branch before publishing it.
 
 When updating this section, name the tested build and record import, compile, preview, decoded export, and Android comparison separately. Use the [testing guide](TESTING.md) for reporting verification.
+
+
+## Timeline core / slot settings (handoff)
+
+- Diuji di Chromium headless: zoom cepat identik dengan rebuild penuh; fit + auto offset + undo untuk slot foto dan video (webm). Belum diuji di perangkat sentuh nyata, ekspor, atau AM Link.
+- `timeline-core/src/lib.rs` belum pernah dikompilasi. Marker di ruler hilang sebentar saat pinch dan kembali setelah rebuild akhir (~180 ms).

@@ -1,3 +1,9 @@
+## Unreleased
+
+- Timeline: zoom/pinch tidak lagi membangun ulang seluruh DOM tiap frame. Klip dan keyframe diposisikan ulang di tempat (`omsTimelineCore`), lalu satu rebuild penuh setelah zoom berhenti. Pada uji 150 layer di Chromium desktop, 12,3 ms menjadi 1,6 ms per frame.
+- Template Editor › Ganti media: tombol pengaturan (⚙) di setiap slot dengan mode Isi / Sesuai / Regangkan dan **Auto layer offset** (pusat layer dijaga; durasi layer video/audio mengikuti media baru dan layer sesudahnya ikut bergeser beserta keyframe). Bawaan tetap Regangkan tanpa offset, jadi perilaku lama tidak berubah.
+- Tambah `timeline-core/` (Rust, belum dikompilasi) dengan padanan JS yang dipakai sekarang.
+
 # Changelog
 
 ## 2026-12-19 — Tema warna (Original / Blue / Crimson) & loading Material 3
