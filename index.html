@@ -59554,8 +59554,12 @@ const OMSTemplateEditor=(()=>{
   core.rippleShifts(others.map(l=>+l.start||0),[pivot],[delta],out);
   others.forEach((l,i)=>{
    const shift=out[i];if(!shift)return;
-   l.start=Math.max(0,(+l.start||0)+shift);
+   const moved=Math.max(0,(+l.start||0)+shift)-(+l.start||0);
+   l.start=(+l.start||0)+moved;
    for(const keys of Object.values(l.kf||{}))if(Array.isArray(keys))for(const k of keys)if(Number.isFinite(+k.t))k.t=Math.max(0,+k.t+shift);
+   // Alight Motion effects/animations are timed from these bases; keep them on the moved clip.
+   if(l.amImport&&Number.isFinite(+l.amImport.originalStart))l.amImport.originalStart=+l.amImport.originalStart+moved;
+   for(const inst of l.effectStack||[])if(inst?.amEffect&&Number.isFinite(+inst.amEffect.originalStart))inst.amEffect.originalStart=+inst.amEffect.originalStart+moved;
   });
   if(model.layers.some(l=>l.locked&&!targets.includes(l)))warnings.add('Layer terkunci tidak ikut digeser.');
   try{model.ensureProjectDuration(Math.max(...model.layers.map(l=>(+l.start||0)+(+l.duration||0))));}catch(e){}
