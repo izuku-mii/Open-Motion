@@ -59454,7 +59454,7 @@ const OMSTemplateEditor=(()=>{
   });
  }
  // ---- Slot settings: fit mode + Auto layer offset (per slot, stored per project) ----
- const SETTINGS_KEY='oms.templateSlotSettings.v1',FIT_MODES={fill:0,fit:1,stretch:2};
+ const SETTINGS_KEY='oms.templateSlotSettings.v2',FIT_MODES={fill:0,fit:1,stretch:2};
  const FIT_LABELS={fill:'Isi',fit:'Sesuai',stretch:'Regangkan'};
  function settingsStore(){try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')||{};}catch(e){return {};}}
  function projectBucket(store){const id=String(model.project?.id||'default');return store[id]||(store[id]={});}
@@ -59484,7 +59484,7 @@ const OMSTemplateEditor=(()=>{
   box.onchange=()=>{state.offset=box.checked;saveSettings(key,state);};
   const text=document.createElement('span');text.textContent='Auto layer offset';label.append(box,text);card.append(label);
   const hint=document.createElement('small');
-  hint.textContent=(visual?'Pusat layer dijaga saat ukuran berubah. ':'')+(timed?'Durasi layer mengikuti media baru dan layer setelahnya bergeser otomatis.':'Tidak ada pergeseran waktu untuk foto.');
+  hint.textContent=(visual?'Pusat layer dijaga saat ukuran berubah. ':'')+(timed?'Video diputar utuh dari awal; layer setelahnya bergeser mengikuti durasi baru.':'Tidak ada pergeseran waktu untuk foto.');
   card.append(hint);sheet.append(card);sheet.addEventListener('click',e=>{if(e.target===sheet)closeSettings();});
   root.append(sheet);
   root.querySelector('[data-template-slot="'+CSS.escape(key)+'"]')?.parentElement?.querySelector('.omsTemplateGear')?.setAttribute('aria-expanded','true');
@@ -59512,32 +59512,35 @@ const OMSTemplateEditor=(()=>{
    }
   }
   if(opts.offset&&!switched&&slot.type!=='image'){
-   const oldSrcRaw=opts.src.get(l),oldSrc=Number.isFinite(oldSrcRaw)&&oldSrcRaw>0?oldSrcRaw:+state.sourceDuration,newSrc=+meta.duration,speed=Math.min(4,Math.max(.25,+l.playbackRate||1));
-   const tail=state.sourceOut==null||!Number.isFinite(+state.sourceOut)||+state.sourceOut>=oldSrc-.05;
-   if(Number.isFinite(oldSrc)&&oldSrc>0&&Number.isFinite(newSrc)&&newSrc>0&&tail){
-    const delta=(newSrc-oldSrc)/speed;
-    if(Math.abs(delta)>=1/fps){
-     const before=+state.duration||0,next=Math.max(1/fps,before+delta);l.duration=next;l.sourceOut=null;
-     return{pivot:(+state.start||0)+before,delta:next-before};
-    }
+   const newSrc=+meta.duration,speed=Math.min(4,Math.max(.25,+l.playbackRate||1));
+   if(Number.isFinite(newSrc)&&newSrc>0){
+    // Play the whole new media from its first frame (no inherited trim), keep the layer start.
+    const oldDur=+state.duration||0,next=Math.max(1/fps,newSrc/speed);
+    l.sourceIn=0;l.sourceOut=null;l.duration=next;
+    return{oldEnd:(+state.start||0)+oldDur,newEnd:(+l.start||0)+next,oldDur};
    }
   }
   return null;
  }
- function rippleLayers(ripples,targets,warnings){
-  if(!ripples.length)return;
-  const core=window.omsTimelineCore,layers=model.layers.filter(l=>!l.locked||targets.includes(l));
-  const starts=layers.map(l=>+l.start||0),out=new Array(layers.length).fill(0);
-  core.rippleShifts(starts,ripples.map(r=>r.pivot),ripples.map(r=>r.delta),out);
-  let end=0;
-  layers.forEach((l,i)=>{
-   const shift=out[i];
-   if(shift){l.start=Math.max(0,(+l.start||0)+shift);for(const keys of Object.values(l.kf||{}))if(Array.isArray(keys))for(const k of keys)if(Number.isFinite(+k.t))k.t=Math.max(0,+k.t+shift);}
-   end=Math.max(end,(+l.start||0)+(+l.duration||0));
+ function rippleLayers(changes,targets,warnings){
+  if(!changes.length)return;
+  const core=window.omsTimelineCore,oldEnd=Math.max(...changes.map(r=>r.oldEnd)),newEnd=Math.max(...changes.map(r=>r.newEnd)),oldDur=Math.max(...changes.map(r=>r.oldDur));
+  const delta=newEnd-oldEnd;
+  try{model.ensureProjectDuration(newEnd);}catch(e){}
+  if(Math.abs(delta)<1e-3)return;
+  // Next slot often overlaps the end by a transition; shift from just before the old end.
+  const pivot=oldEnd-Math.min(1,oldDur/2);
+  const others=model.layers.filter(l=>!targets.includes(l)&&!l.locked);
+  const out=new Array(others.length).fill(0);
+  core.rippleShifts(others.map(l=>+l.start||0),[pivot],[delta],out);
+  others.forEach((l,i)=>{
+   const shift=out[i];if(!shift)return;
+   l.start=Math.max(0,(+l.start||0)+shift);
+   for(const keys of Object.values(l.kf||{}))if(Array.isArray(keys))for(const k of keys)if(Number.isFinite(+k.t))k.t=Math.max(0,+k.t+shift);
   });
   if(model.layers.some(l=>l.locked&&!targets.includes(l)))warnings.add('Layer terkunci tidak ikut digeser.');
-  try{model.ensureProjectDuration(end);}catch(e){}
-  warnings.add('Auto layer offset: layer setelahnya digeser mengikuti durasi baru.');
+  try{model.ensureProjectDuration(Math.max(...model.layers.map(l=>(+l.start||0)+(+l.duration||0))));}catch(e){}
+  warnings.add('Auto layer offset: video diputar utuh dan layer setelahnya digeser.');
  }
  async function replace(key,file){
   if(pending)throw Error('Tunggu penggantian yang sedang berjalan.');
@@ -59578,7 +59581,7 @@ const OMSTemplateEditor=(()=>{
     // Native lazy hydration avoids opening all offscreen video decoders at once.
     for(const l of targets)model.hydratePreviewLayer(l);
    }catch(e){model.restore(backup,{preserveTime:true});history.past=oldPast;history.future=oldFuture;history.pruneAssets();throw e;}
-   {const next=kind+':'+assetId;saveSettings(next,{fit:opts.fit,offset:opts.offset});selectedKey=next;}window.omsHighPriorityFeatures.changed('template-media-replace');timeline.rebuild();media.sync(model.time,false,false,{forceSeek:true});renderer.render();
+   {const next=kind+':'+assetId;if(projectBucket(settingsStore())[key])saveSettings(next,{fit:opts.fit,offset:opts.offset});selectedKey=next;}window.omsHighPriorityFeatures.changed('template-media-replace');timeline.rebuild();media.sync(model.time,false,false,{forceSeek:true});renderer.render();
    let savedOK=false;try{savedOK=await autosave.flush(true)===true;}catch(e){}
    if(!savedOK)warnings.add('Penyimpanan lokal gagal: unduh proyek untuk menyimpan perubahan.');
    const message=targets.length+' layer berhasil diganti. '+[...warnings].join(' ');if(token===epoch)status(message,!savedOK);if(model.project?.id===project.id)toast('Media template berhasil diganti');
