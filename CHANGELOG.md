@@ -2,6 +2,7 @@
 
 - Timeline: zoom/pinch tidak lagi membangun ulang seluruh DOM tiap frame. Klip dan keyframe diposisikan ulang di tempat (`omsTimelineCore`), lalu satu rebuild penuh setelah zoom berhenti. Pada uji 150 layer di Chromium desktop, 12,3 ms menjadi 1,6 ms per frame.
 - Template Editor › Ganti media: tombol pengaturan (⚙) di setiap slot dengan mode Isi / Sesuai / Regangkan dan **Auto layer offset** (pusat layer dijaga; video/audio diputar utuh dari frame pertama (trim lama dibuang) dan layer sesudahnya ikut bergeser beserta keyframe). Bawaan: Isi (media tidak gepeng) dan offset mati; pilih Regangkan untuk perilaku lama.
+- Ganti media pada layer hasil impor Alight Motion: mode Isi/Sesuai kini meluruskan skala gepeng layer (mis. 1 : 0,5625) beserta keyframe skalanya dan memakai `fillMode` AM; Regangkan mempertahankan tampilan template.
 - Tambah `timeline-core/` (Rust, belum dikompilasi) dengan padanan JS yang dipakai sekarang.
 
 # Changelog

@@ -59493,7 +59493,23 @@ const OMSTemplateEditor=(()=>{
  function applyLayout(l,state,meta,opts,slot,switched,fps,warnings){
   const core=window.omsTimelineCore,animated=name=>l.kf&&Array.isArray(l.kf[name])&&l.kf[name].length>0;
   if(l.type==='image'||l.type==='video'){
-   const mode=opts.fit;
+   const mode=opts.fit,am=l.type==='image'&&l.amImport?.semanticVersion===192&&!l.amImport.animatedSize;
+   if(am){
+    // Alight Motion layers crop/contain the media themselves (amImport.fillMode) inside a local
+    // frame, then apply the layer scale. A non-uniform scale (e.g. 1 x 0.5625) squashes the photo,
+    // so for Isi/Sesuai the scale is made uniform while the on-screen frame stays identical.
+    l.amImport.fillMode=mode;
+    if(mode!=='stretch'&&!animated('w')&&!animated('h')){
+     const t0=+l.start||0,sx0=Math.abs(+model.prop(l,'scaleX',t0))||0,sy0=Math.abs(+model.prop(l,'scaleY',t0))||0;
+     if(sx0>0&&sy0>0&&Math.abs(sx0/sy0-1)>.01){
+      const f=sx0/sy0;
+      l.h=(+l.h)/f;l.scaleY=(+l.scaleY||sy0)*f;
+      for(const k of (l.kf&&l.kf.scaleY)||[])if(Number.isFinite(+k.v))k.v=+k.v*f;
+      warnings.add('Skala gepeng layer diluruskan ('+sx0.toFixed(2)+' : '+sy0.toFixed(4)+').');
+     }
+    }
+    warnings.add('Media dipasang dengan mode '+FIT_LABELS[mode]+'.');
+   }else
    if(mode!=='stretch'&&meta.width&&meta.height&&state.w>0&&state.h>0){
     if(animated('w')||animated('h')){warnings.add('Ukuran layer beranimasi tidak diubah.');}
     else{
@@ -59516,7 +59532,10 @@ const OMSTemplateEditor=(()=>{
    if(Number.isFinite(newSrc)&&newSrc>0){
     // Play the whole new media from its first frame (no inherited trim), keep the layer start.
     const oldDur=+state.duration||0,next=Math.max(1/fps,newSrc/speed);
-    l.sourceIn=0;l.sourceOut=null;l.duration=next;
+    l.sourceIn=0;l.sourceOut=null;l.duration=next;l.sourceDuration=newSrc;l.mediaExtendIn=0;l.mediaExtendOut=0;
+    // A parent group shorter than its child would still cut the video at the group's end.
+    {let parent=l.parentId?model.layers.find(x=>x.id===l.parentId):null,guard=0;const end=(+l.start||0)+next;
+     while(parent&&guard++<32){if((+parent.start||0)+(+parent.duration||0)<end)parent.duration=end-(+parent.start||0);parent=parent.parentId?model.layers.find(x=>x.id===parent.parentId):null;}}
     return{oldEnd:(+state.start||0)+oldDur,newEnd:(+l.start||0)+next,oldDur};
    }
   }
